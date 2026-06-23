@@ -529,6 +529,111 @@ addButton(TP, "Teleport Now", function() getgenv().SF_TPNow = true end)
 addToggle(TP, "Loop Teleport", function() return C.Teleport["Loop"] end, function(v) C.Teleport["Loop"] = v end)
 addSlider(TP, "Loop Delay", 1, 300, 1, function() return C.Teleport["Loop Delay"] end, function(v) C.Teleport["Loop Delay"] = v end, " s")
 
+local Dump = createTab("Dump Source")
+addSection(Dump, "Decompile + write client source to disk")
+addLabel(Dump, "Writes to <Solara workspace>/SF_GAG2_Dump/")
+addLabel(Dump, "Only CLIENT scripts (server code is unreachable)")
+local dumpStatus = addLabel(Dump, "Idle")
+
+local function safePath(s)
+    return s:gsub("^game%.", ""):gsub("%.", "/"):gsub("[<>:\"|?*]", "_")
+end
+
+local function dumpService(serviceName, label)
+    if type(decompile) ~= "function" then notify("No decompiler", "decompile() unavailable in this executor", 5); return end
+    if type(writefile) ~= "function" then notify("No writefile", "writefile() unavailable", 5); return end
+    task.spawn(function()
+        local svc = game:GetService(serviceName)
+        if not svc then notify("Service?", serviceName.." not found", 4); return end
+        local base = "SF_GAG2_Dump/"..label
+        pcall(function() makefolder("SF_GAG2_Dump") end)
+        pcall(function() makefolder(base) end)
+        local descendants = svc:GetDescendants()
+        local total = #descendants
+        local dumped, failed, skipped = 0, 0, 0
+        local createdFolders = {}
+        for i, d in ipairs(descendants) do
+            if d:IsA("LocalScript") or d:IsA("ModuleScript") or d:IsA("Script") then
+                local rel = safePath(d:GetFullName()):gsub("^[^/]+/", "")
+                local file = base .. "/" .. rel .. ".lua"
+                -- Pre-create folders
+                local parts = {}
+                for part in file:gmatch("[^/]+") do parts[#parts+1] = part end
+                parts[#parts] = nil
+                local acc = ""
+                for _, p in ipairs(parts) do
+                    acc = (acc == "" and p) or (acc.."/"..p)
+                    if not createdFolders[acc] then
+                        createdFolders[acc] = true
+                        pcall(function() makefolder(acc) end)
+                    end
+                end
+                local ok, src = pcall(decompile, d)
+                if ok and src and #src > 5 then
+                    local ok2 = pcall(writefile, file, src)
+                    if ok2 then dumped = dumped + 1 else failed = failed + 1 end
+                else failed = failed + 1 end
+            else skipped = skipped + 1 end
+            if i % 20 == 0 then
+                pcall(function() dumpStatus.Text = label.." "..i.."/"..total.."   dumped="..dumped.."  fail="..failed end)
+                task.wait()
+            end
+        end
+        pcall(function() dumpStatus.Text = label.." DONE   dumped="..dumped.."  fail="..failed.."  total="..total end)
+        notify("Dumped "..label, dumped.." scripts written to "..base, 8)
+        print("[SF] "..label.." dumped="..dumped.." fail="..failed.." total="..total)
+    end)
+end
+
+addButton(Dump, "Dump ReplicatedStorage (modules + remotes)", function()
+    dumpService("ReplicatedStorage", "ReplicatedStorage")
+end)
+addButton(Dump, "Dump ReplicatedFirst (early loaders)", function()
+    dumpService("ReplicatedFirst", "ReplicatedFirst")
+end)
+addButton(Dump, "Dump StarterPlayer (LocalScripts)", function()
+    dumpService("StarterPlayer", "StarterPlayer")
+end)
+addButton(Dump, "Dump StarterGui (UI scripts)", function()
+    dumpService("StarterGui", "StarterGui")
+end)
+addButton(Dump, "Dump StarterPack", function()
+    dumpService("StarterPack", "StarterPack")
+end)
+addButton(Dump, "Dump PlayerScripts (running localscripts)", function()
+    if type(decompile) ~= "function" then notify("No decompiler", "n/a", 4); return end
+    if type(writefile) ~= "function" then notify("No writefile", "n/a", 4); return end
+    task.spawn(function()
+        local ps = LP:FindFirstChild("PlayerScripts")
+        if not ps then notify("PlayerScripts", "not found", 4); return end
+        local base = "SF_GAG2_Dump/PlayerScripts"
+        pcall(function() makefolder("SF_GAG2_Dump") end); pcall(function() makefolder(base) end)
+        local d, f = 0, 0
+        for _, c in ipairs(ps:GetDescendants()) do
+            if c:IsA("LocalScript") or c:IsA("ModuleScript") then
+                local ok, src = pcall(decompile, c)
+                if ok and src and #src > 5 then
+                    local rel = c:GetFullName():gsub("^game%.", ""):gsub("%.", "_"):gsub("[<>:\"/\\|?*]", "_")
+                    local ok2 = pcall(writefile, base.."/"..rel..".lua", src)
+                    if ok2 then d = d + 1 else f = f + 1 end
+                else f = f + 1 end
+            end
+        end
+        pcall(function() dumpStatus.Text = "PlayerScripts DONE  dumped="..d.."  fail="..f end)
+        notify("PlayerScripts done", d.." dumped", 6)
+    end)
+end)
+addButton(Dump, "DUMP EVERYTHING (chain all)", function()
+    task.spawn(function()
+        dumpService("ReplicatedStorage", "ReplicatedStorage"); task.wait(5)
+        dumpService("ReplicatedFirst", "ReplicatedFirst"); task.wait(3)
+        dumpService("StarterPlayer", "StarterPlayer"); task.wait(5)
+        dumpService("StarterGui", "StarterGui"); task.wait(5)
+        dumpService("StarterPack", "StarterPack"); task.wait(3)
+        notify("ALL DONE", "Check workspace/SF_GAG2_Dump/", 8)
+    end)
+end)
+
 local Misc = createTab("Misc")
 addToggle(Misc, "FPS Boost", function() return C.Main["FPS Boost"] end, function(v) C.Main["FPS Boost"] = v end)
 addToggle(Misc, "Mute Sounds", function() return C.Misc["Mute Sounds"] end, function(v) C.Misc["Mute Sounds"] = v end)
