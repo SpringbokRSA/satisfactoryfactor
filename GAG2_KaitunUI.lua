@@ -1,7 +1,7 @@
--- satisfactoryfactor · Grow a Garden 2
--- Real-remote build — uses verified GAG2 GameEvents and farm structure.
---   Plant_RE(Position, Seed) · Sell_Inventory() · BuySeedStock(Seed) ·
---   BuyGearStock(Gear) · Favorite_Item(Item) · Autoegg_events.BuyPetEgg(Id)
+-- satisfactoryfactor | Grow a Garden 2
+-- Real-remote build -- uses verified GAG2 GameEvents and farm structure.
+--   Plant_RE(Position, Seed) | Sell_Inventory() | BuySeedStock(Seed) |
+--   BuyGearStock(Gear) | Favorite_Item(Item) | Autoegg_events.BuyPetEgg(Id)
 --   workspace.Farm[N].Important.{Data.Owner, Plant_Locations, Plants_Physical}
 --   harvest = fireproximityprompt(plant.ProximityPrompt) when .Enabled
 
@@ -183,9 +183,9 @@ end
 if not Rayfield then warn("[satisfactoryfactor] All Rayfield mirrors failed."); return end
 
 local Window = Rayfield:CreateWindow({
-    Name = "satisfactoryfactor  ·  Grow a Garden 2",
+    Name = "satisfactoryfactor  |  Grow a Garden 2",
     Icon = "leaf", LoadingTitle = "satisfactoryfactor",
-    LoadingSubtitle = "real-remote build · GAG2",
+    LoadingSubtitle = "real-remote build | GAG2",
     Theme = "Amethyst", ToggleUIKeybind = "K",
     ConfigurationSaving = { Enabled = true, FolderName = "satisfactoryfactor_GAG2", FileName = "session" },
     Discord = { Enabled = false }, KeySystem = false,
@@ -296,7 +296,7 @@ Harv:CreateToggle({ Name = "Walk to Plants (auto-walk)",
 Harv:CreateSlider({ Name = "Walk Max Wait", Range = {1,30}, Increment = 1, Suffix = " s",
     CurrentValue = C["Auto Harvest"]["Walk Max Wait"], Flag = "harv_wait",
     Callback = function(v) C["Auto Harvest"]["Walk Max Wait"] = v end })
-local harvStat = Harv:CreateLabel({Name = "Harvested: 0  ·  Scanned: 0"})
+local harvStat = Harv:CreateLabel({Name = "Harvested: 0  |  Scanned: 0"})
 
 ----------------------------------------------------------------------
 -- SELL
@@ -645,7 +645,7 @@ Mi:CreateToggle({ Name = "Mute Sounds", CurrentValue = C.Misc["Mute Annoying Sou
 local Set = Window:CreateTab("Setting", "palette")
 Set:CreateToggle({ Name = "White Screen", CurrentValue = C.Setting["White Screen"], Flag = "set_ws",
     Callback = function(v) C.Setting["White Screen"] = v end })
-Set:CreateLabel({Name = "UI Toggle: K  ·  Config auto-saves"})
+Set:CreateLabel({Name = "UI Toggle: K  |  Config auto-saves"})
 
 pcall(function() Rayfield:LoadConfiguration() end)
 
@@ -991,7 +991,7 @@ end)
 ----------------------------------------------------------------------
 local harvCount, harvScanned = 0, 0
 local function updateHarvLabel()
-    pcall(function() harvStat:Set("Harvested: "..harvCount.."  ·  Scanned: "..harvScanned) end)
+    pcall(function() harvStat:Set("Harvested: "..harvCount.."  |  Scanned: "..harvScanned) end)
 end
 
 local function canHarvest(p)
@@ -1438,7 +1438,7 @@ end
 task.spawn(function()
     while true do
         if C.Webhook["Enable"] and C.Webhook["Send Profile Player"] then
-            postWebhook({content = "Profile · "..LP.Name.." · place "..tostring(game.PlaceId).." · server "..tostring(game.JobId)})
+            postWebhook({content = "Profile | "..LP.Name.." | place "..tostring(game.PlaceId).." | server "..tostring(game.JobId)})
         end
         task.wait(C.Webhook["Delay Send Profile Player"] or 180)
     end
@@ -1503,7 +1503,7 @@ task.spawn(function()
     end
 end)
 
-notify("satisfactoryfactor", "Real-remote backend active · "..(MyFarm and ("farm found: "..MyFarm.Name) or "FARM NOT FOUND"), 6, "check-circle")
+notify("satisfactoryfactor", "Real-remote backend active | "..(MyFarm and ("farm found: "..MyFarm.Name) or "FARM NOT FOUND"), 6, "check-circle")
 print("[satisfactoryfactor] GameEvents="..tostring(GameEvents and "yes" or "no")..
       ", Farm="..tostring(MyFarm and MyFarm.Name or "no")..
       ", Plants="..tostring(PlantsPhysical and "yes" or "no"))
