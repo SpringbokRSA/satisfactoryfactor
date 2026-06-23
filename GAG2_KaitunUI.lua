@@ -560,11 +560,25 @@ local Lighting = game:GetService("Lighting")
 local TS = game:GetService("TeleportService")
 local HTTP = game:GetService("HttpService")
 
-local GameEvents = RS:WaitForChild("GameEvents", 10)
-local Autoegg_events = RS:FindFirstChild("Autoegg_events")
-local Farms = Workspace:WaitForChild("Farm", 10)
+-- Try multiple paths for each major folder (GAG2 builds vary)
+local function findFirst(root, names)
+    for _, n in ipairs(names) do local f = root:FindFirstChild(n); if f then return f, n end end
+end
+
+local GameEvents = findFirst(RS, {"GameEvents","Events","Remotes","RemoteEvents","GameRemotes"})
+local Autoegg_events = findFirst(RS, {"Autoegg_events","PetEgg_Events","EggEvents","Egg_Events"})
+local Farms = findFirst(Workspace, {"Farm","Farms","Plots","Plot","Gardens","Garden","PlayerPlots","PlayerFarms"})
+if not Farms then
+    -- Try deeper search (e.g. workspace.Map.Farm)
+    for _, c in ipairs(Workspace:GetChildren()) do
+        if c:IsA("Folder") or c:IsA("Model") then
+            local sub = findFirst(c, {"Farm","Farms","Plots","Gardens"})
+            if sub then Farms = sub; break end
+        end
+    end
+end
 local Leaderstats = LP:WaitForChild("leaderstats", 5)
-local Sheckles = Leaderstats and Leaderstats:FindFirstChild("Sheckles")
+local Sheckles = Leaderstats and (Leaderstats:FindFirstChild("Sheckles") or Leaderstats:FindFirstChild("Money") or Leaderstats:FindFirstChild("Coins") or Leaderstats:FindFirstChild("Cash"))
 local Backpack = LP:WaitForChild("Backpack")
 
 local function notify(title, text, dur)
@@ -590,10 +604,22 @@ end
 local function getFarm(name)
     if not Farms then return nil end
     for _, f in ipairs(Farms:GetChildren()) do
+        -- Try the canonical path first
         local imp = f:FindFirstChild("Important")
         local data = imp and imp:FindFirstChild("Data")
         local owner = data and data:FindFirstChild("Owner")
-        if owner and owner.Value == name then return f end
+        if owner and (owner.Value == name or tostring(owner.Value) == tostring(LP.UserId)) then return f end
+        -- Fallback: search any descendant for an Owner field
+        for _, d in ipairs(f:GetDescendants()) do
+            if d.Name == "Owner" and (d:IsA("StringValue") or d:IsA("IntValue") or d:IsA("NumberValue")) then
+                if d.Value == name or tostring(d.Value) == tostring(LP.UserId) then return f end
+            end
+        end
+        -- Attribute-based ownership
+        for _, attr in ipairs({"Owner","OwnerName","OwnerUserId","PlayerId","PlayerName"}) do
+            local v = f:GetAttribute(attr) or (imp and imp:GetAttribute(attr))
+            if v and (v == name or tostring(v) == tostring(LP.UserId)) then return f end
+        end
     end
 end
 
@@ -977,5 +1003,54 @@ task.spawn(function()
     end
 end)
 
-notify("satisfactoryfactor", "UI loaded | "..(MyFarm and ("farm: "..MyFarm.Name) or "FARM NOT FOUND"), 6)
-print("[SF] step 7: backend running; Farm="..tostring(MyFarm and MyFarm.Name or "no"))
+-- Diagnostic buttons (added here so they can see backend symbols)
+addSection(Home, "Diagnostics")
+addLabel(Home, "Farm: "..(MyFarm and MyFarm.Name or "NOT FOUND"))
+addLabel(Home, "GameEvents: "..(GameEvents and "found ("..(#GameEvents:GetChildren()).." remotes)" or "NOT FOUND"))
+addButton(Home, "DUMP STRUCTURE TO F9", function()
+    print("\n========== SF DEBUG DUMP ==========")
+    print("LP.Name="..LP.Name.."  UserId="..LP.UserId)
+    print("\n--- ReplicatedStorage children ---")
+    for _, c in ipairs(game:GetService("ReplicatedStorage"):GetChildren()) do
+        print(string.format("  [%s] %s", c.ClassName, c.Name))
+    end
+    print("\n--- Workspace children ---")
+    for _, c in ipairs(game.Workspace:GetChildren()) do
+        print(string.format("  [%s] %s", c.ClassName, c.Name))
+    end
+    if GameEvents then
+        print("\n--- GameEvents children (all remotes) ---")
+        for _, c in ipairs(GameEvents:GetChildren()) do
+            print(string.format("  [%s] %s", c.ClassName, c.Name))
+        end
+    else
+        print("\nGameEvents NOT FOUND")
+    end
+    if Farms then
+        print("\n--- Farms container ("..Farms.Name..") ---")
+        for _, f in ipairs(Farms:GetChildren()) do
+            print("  farm: "..f.Name)
+            for _, d in ipairs(f:GetDescendants()) do
+                if d.Name == "Owner" and (d:IsA("ValueBase")) then
+                    print("    Owner at "..d:GetFullName().." = "..tostring(d.Value))
+                end
+            end
+        end
+    else print("\nNo farm container in Workspace") end
+    print("\n--- leaderstats ---")
+    local ls = LP:FindFirstChild("leaderstats")
+    if ls then for _, c in ipairs(ls:GetChildren()) do print("  "..c.Name.."="..tostring(c.Value)) end else print("  none") end
+    print("==================================\n")
+    notify("Debug", "F9 console output", 4)
+end)
+addButton(Home, "RE-RESOLVE FARM", function()
+    MyFarm = getFarm(LP.Name)
+    MyImp = MyFarm and MyFarm:FindFirstChild("Important")
+    PlantLocs = MyImp and MyImp:FindFirstChild("Plant_Locations")
+    PlantsPhys = MyImp and MyImp:FindFirstChild("Plants_Physical")
+    notify("Resolve", MyFarm and ("Found: "..MyFarm.Name) or "FARM NOT FOUND", 4)
+    print("[SF] Farm re-resolved: "..tostring(MyFarm and MyFarm.Name or "nil"))
+end)
+
+notify("satisfactoryfactor", "UI loaded | "..(MyFarm and ("farm: "..MyFarm.Name) or "FARM NOT FOUND - click DUMP STRUCTURE on Home"), 8)
+print("[SF] step 7: backend running; Farm="..tostring(MyFarm and MyFarm.Name or "no")..", GameEvents="..tostring(GameEvents and "yes" or "no"))
