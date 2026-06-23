@@ -1043,7 +1043,81 @@ addButton(Home, "DUMP STRUCTURE TO F9", function()
     print("==================================\n")
     notify("Debug", "F9 console output", 4)
 end)
-addButton(Home, "COPY STRUCTURE DUMP TO CLIPBOARD", function()
+addButton(Home, "COPY DEEP DUMP v2 TO CLIPBOARD", function()
+    local L = {"========== SF DEEP DUMP v2 =========="}
+    table.insert(L, "LP="..LP.Name.." UserId="..LP.UserId)
+    local RS = game:GetService("ReplicatedStorage")
+    local function dump(folder, label, deep)
+        if not folder then table.insert(L, "[MISSING] "..label); return end
+        table.insert(L, "--- "..label.." ---")
+        for _, c in ipairs(folder:GetChildren()) do
+            table.insert(L, string.format("  [%s] %s", c.ClassName, c.Name))
+        end
+        if deep then
+            for _, c in ipairs(folder:GetChildren()) do
+                if c:IsA("Folder") or c:IsA("Configuration") then
+                    for _, c2 in ipairs(c:GetChildren()) do
+                        table.insert(L, string.format("    [%s] %s/%s", c2.ClassName, c.Name, c2.Name))
+                    end
+                end
+            end
+        end
+    end
+    dump(RS:FindFirstChild("RemoteEvents"), "ReplicatedStorage.RemoteEvents")
+    dump(RS:FindFirstChild("Remotes"), "ReplicatedStorage.Remotes")
+    dump(RS:FindFirstChild("SharedModules"), "ReplicatedStorage.SharedModules", true)
+    dump(RS:FindFirstChild("Modules"), "ReplicatedStorage.Modules")
+    dump(RS:FindFirstChild("StockValues"), "ReplicatedStorage.StockValues", true)
+    dump(RS:FindFirstChild("WeatherValues"), "ReplicatedStorage.WeatherValues")
+    dump(RS:FindFirstChild("ServerValues"), "ReplicatedStorage.ServerValues")
+    dump(RS:FindFirstChild("GardenZoneData"), "ReplicatedStorage.GardenZoneData", true)
+    local gardens = game.Workspace:FindFirstChild("Gardens")
+    if gardens then
+        local plot1 = gardens:FindFirstChild("Plot1") or gardens:GetChildren()[1]
+        if plot1 then
+            table.insert(L, "--- Workspace.Gardens."..plot1.Name.." children ---")
+            for _, c in ipairs(plot1:GetChildren()) do
+                table.insert(L, string.format("  [%s] %s", c.ClassName, c.Name))
+            end
+            table.insert(L, "--- "..plot1.Name.." attributes ---")
+            for k, v in pairs(plot1:GetAttributes()) do table.insert(L, "  "..k.." = "..tostring(v)) end
+            local imp = plot1:FindFirstChild("Important")
+            if imp then
+                table.insert(L, "--- "..plot1.Name..".Important children ---")
+                for _, c in ipairs(imp:GetChildren()) do
+                    table.insert(L, string.format("  [%s] %s", c.ClassName, c.Name))
+                end
+                for _, c in ipairs(imp:GetChildren()) do
+                    if c:IsA("Folder") or c:IsA("Configuration") then
+                        for _, c2 in ipairs(c:GetChildren()) do
+                            table.insert(L, string.format("    [%s] %s/%s", c2.ClassName, c.Name, c2.Name))
+                        end
+                    end
+                end
+            end
+        end
+        -- Find which plot is OURS via attribute / valuebase scan
+        table.insert(L, "--- Plot ownership scan ---")
+        for _, p in ipairs(gardens:GetChildren()) do
+            for k, v in pairs(p:GetAttributes()) do
+                if tostring(v) == LP.Name or tostring(v) == tostring(LP.UserId) then
+                    table.insert(L, "  "..p.Name.." has attr "..k.."="..tostring(v).." (MATCH)")
+                end
+            end
+            for _, d in ipairs(p:GetDescendants()) do
+                if d:IsA("ValueBase") and tostring(d.Value) == LP.Name then
+                    table.insert(L, "  "..p.Name.." has "..d.Name.." at "..d:GetFullName().." = "..tostring(d.Value))
+                end
+            end
+        end
+    end
+    dump(game.Workspace:FindFirstChild("_Gardens"), "Workspace._Gardens")
+    dump(game.Workspace:FindFirstChild("NPCS"), "Workspace.NPCS")
+    local text = table.concat(L, "\n")
+    local ok = pcall(function() setclipboard(text) end) or pcall(function() (toclipboard or set_clipboard)(text) end)
+    if ok then notify("Copied", "Deep dump v2 on clipboard", 6) else notify("Failed", "Check F9", 4); print(text) end
+end)
+addButton(Home, "COPY STRUCTURE DUMP TO CLIPBOARD (v1)", function()
     local lines = {"========== SF DUMP =========="}
     table.insert(lines, "LP="..LP.Name.." UserId="..LP.UserId)
     table.insert(lines, "--- RS children ---")
