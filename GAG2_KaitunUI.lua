@@ -210,6 +210,36 @@ local Home = Window:CreateTab("Home", "house")
 Home:CreateSection("satisfactoryfactor")
 Home:CreateLabel({Name = "GAG2 real-remote backend"})
 Home:CreateLabel({Name = "Press K to toggle UI"})
+
+Home:CreateSection("Quick Toggles")
+Home:CreateToggle({ Name = "Auto Collect Fruits",
+    CurrentValue = C["Auto Harvest"]["Enable"], Flag = "quick_harvest",
+    Callback = function(v)
+        C["Auto Harvest"]["Enable"] = v
+        local mirror = Rayfield.Flags and Rayfield.Flags["harv_enable"]
+        if mirror and type(mirror.Set) == "function" then pcall(function() mirror:Set(v) end) end
+    end })
+Home:CreateToggle({ Name = "Auto Buy Fruits / Seeds",
+    CurrentValue = C["Buy Seed"]["Enable"], Flag = "quick_buy",
+    Callback = function(v)
+        C["Buy Seed"]["Enable"] = v
+        local mirror = Rayfield.Flags and Rayfield.Flags["bs_en"]
+        if mirror and type(mirror.Set) == "function" then pcall(function() mirror:Set(v) end) end
+    end })
+Home:CreateToggle({ Name = "Auto Sell",
+    CurrentValue = C["Auto Sell"]["Enable"], Flag = "quick_sell",
+    Callback = function(v)
+        C["Auto Sell"]["Enable"] = v
+        local mirror = Rayfield.Flags and Rayfield.Flags["sell_enable"]
+        if mirror and type(mirror.Set) == "function" then pcall(function() mirror:Set(v) end) end
+    end })
+Home:CreateToggle({ Name = "Auto Plant Seeds",
+    CurrentValue = C["Plant Seed"]["Enable"], Flag = "quick_plant",
+    Callback = function(v)
+        C["Plant Seed"]["Enable"] = v
+        local mirror = Rayfield.Flags and Rayfield.Flags["plant_enable"]
+        if mirror and type(mirror.Set) == "function" then pcall(function() mirror:Set(v) end) end
+    end })
 Home:CreateSection("Master Controls")
 Home:CreateToggle({ Name = "Backend Workers Enabled",
     CurrentValue = C.Master["Automation Enabled"], Flag = "m_workers",
