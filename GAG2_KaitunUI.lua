@@ -1043,6 +1043,42 @@ addButton(Home, "DUMP STRUCTURE TO F9", function()
     print("==================================\n")
     notify("Debug", "F9 console output", 4)
 end)
+addButton(Home, "COPY STRUCTURE DUMP TO CLIPBOARD", function()
+    local lines = {"========== SF DUMP =========="}
+    table.insert(lines, "LP="..LP.Name.." UserId="..LP.UserId)
+    table.insert(lines, "--- RS children ---")
+    for _, c in ipairs(game:GetService("ReplicatedStorage"):GetChildren()) do
+        table.insert(lines, string.format("[%s] %s", c.ClassName, c.Name))
+    end
+    table.insert(lines, "--- Workspace children ---")
+    for _, c in ipairs(game.Workspace:GetChildren()) do
+        table.insert(lines, string.format("[%s] %s", c.ClassName, c.Name))
+    end
+    if GameEvents then
+        table.insert(lines, "--- "..GameEvents.Name.." remotes ---")
+        for _, c in ipairs(GameEvents:GetChildren()) do
+            table.insert(lines, string.format("[%s] %s", c.ClassName, c.Name))
+        end
+    end
+    if Farms then
+        table.insert(lines, "--- Farm container: "..Farms.Name.." ---")
+        for _, f in ipairs(Farms:GetChildren()) do
+            table.insert(lines, "farm: "..f.Name)
+            for _, d in ipairs(f:GetDescendants()) do
+                if d.Name == "Owner" and d:IsA("ValueBase") then
+                    table.insert(lines, "  Owner at "..d:GetFullName().." = "..tostring(d.Value))
+                end
+            end
+        end
+    end
+    table.insert(lines, "--- leaderstats ---")
+    local ls = LP:FindFirstChild("leaderstats")
+    if ls then for _, c in ipairs(ls:GetChildren()) do table.insert(lines, c.Name.."="..tostring(c.Value)) end end
+    local text = table.concat(lines, "\n")
+    local ok = pcall(function() setclipboard(text) end) or pcall(function() (toclipboard or set_clipboard)(text) end)
+    if ok then notify("Copied", "Dump on clipboard - paste to chat", 6)
+    else notify("Clipboard unavailable", "Solara setclipboard failed - use F9 dump", 6); print(text) end
+end)
 addButton(Home, "RE-RESOLVE FARM", function()
     MyFarm = getFarm(LP.Name)
     MyImp = MyFarm and MyFarm:FindFirstChild("Important")
