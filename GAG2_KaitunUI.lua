@@ -223,6 +223,40 @@ Home:CreateButton({ Name = "Dump Config to Console",
     Callback = function() print(game:GetService("HttpService"):JSONEncode(C)); notify("Dumped", "F9 console", 2, "terminal") end })
 Home:CreateButton({ Name = "Unload UI", Callback = function() Rayfield:Destroy() end })
 
+Home:CreateSection("One-Click Activation")
+local ALL_ON_FLAGS = {
+    "m_workers","m_notify",
+    "main_expand","main_destroy","main_gold","main_attack","main_fps",
+    "plant_enable","plant_random",
+    "harv_enable","harv_walk","harv_fav",
+    "sell_enable",
+    "bs_en","bg_en","bp_en",
+    "egg_buy_en","egg_open_en","cr_en",
+    "ug_water","ug_sprink","ug_eq",
+    "pm_m","pm_best","pm_feed","pm_cleanse","pm_slots",
+    "fv_en","wx_m","sa_en","sa_ab",
+    "df_en","df_a","df_al",
+    "pl_afk","pl_rec","pl_nfd",
+    "sv_r","gd_m","gd_c","gd_i",
+    "mi_idle","mi_mt",
+}
+Home:CreateButton({ Name = "TURN ON EVERYTHING",
+    Callback = function()
+        for _, flag in ipairs(ALL_ON_FLAGS) do
+            local el = Rayfield.Flags and Rayfield.Flags[flag]
+            if el and type(el.Set) == "function" then pcall(function() el:Set(true) end) end
+        end
+        notify("ALL ON", "Every farming + utility toggle enabled", 4, "rocket")
+    end })
+Home:CreateButton({ Name = "TURN OFF EVERYTHING",
+    Callback = function()
+        for _, flag in ipairs(ALL_ON_FLAGS) do
+            local el = Rayfield.Flags and Rayfield.Flags[flag]
+            if el and type(el.Set) == "function" then pcall(function() el:Set(false) end) end
+        end
+        notify("ALL OFF", "All toggles disabled", 3, "octagon")
+    end })
+
 ----------------------------------------------------------------------
 -- MAIN
 ----------------------------------------------------------------------
