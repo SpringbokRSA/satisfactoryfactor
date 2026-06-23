@@ -1,3 +1,4 @@
+print("[SF] step 1: script body entered")
 -- satisfactoryfactor | Grow a Garden 2
 -- Real-remote build -- uses verified GAG2 GameEvents and farm structure.
 --   Plant_RE(Position, Seed) | Sell_Inventory() | BuySeedStock(Seed) |
@@ -145,9 +146,11 @@ local C = getgenv().Config
 ----------------------------------------------------------------------
 -- Wait for game + reset prior session
 ----------------------------------------------------------------------
+print("[SF] step 2: waiting for game loaded")
 if not game:IsLoaded() then game.Loaded:Wait() end
 local Players = game:GetService("Players")
 repeat task.wait() until Players.LocalPlayer
+print("[SF] step 3: player ready: "..Players.LocalPlayer.Name)
 
 if getgenv().SF_State then
     for _, conn in ipairs(getgenv().SF_State.connections or {}) do pcall(function() conn:Disconnect() end) end
@@ -160,6 +163,7 @@ local function track(c) SFS.connections[#SFS.connections+1] = c; return c end
 ----------------------------------------------------------------------
 -- Rayfield (CDN-first, response validated)
 ----------------------------------------------------------------------
+print("[SF] step 4: loading Rayfield")
 local Rayfield
 for _, url in ipairs({
     "https://cdn.jsdelivr.net/gh/SiriusSoftwareLtd/Rayfield@main/source.lua",
@@ -180,7 +184,8 @@ for _, url in ipairs({
         warn("[satisfactoryfactor] bad payload at "..url)
     end
 end
-if not Rayfield then warn("[satisfactoryfactor] All Rayfield mirrors failed."); return end
+if not Rayfield then warn("[SF] FATAL: All Rayfield mirrors failed."); return end
+print("[SF] step 5: Rayfield loaded; building window")
 
 local Window = Rayfield:CreateWindow({
     Name = "satisfactoryfactor  |  Grow a Garden 2",
@@ -647,7 +652,9 @@ Set:CreateToggle({ Name = "White Screen", CurrentValue = C.Setting["White Screen
     Callback = function(v) C.Setting["White Screen"] = v end })
 Set:CreateLabel({Name = "UI Toggle: K  |  Config auto-saves"})
 
+print("[SF] step 6: all tabs built; loading saved config")
 pcall(function() Rayfield:LoadConfiguration() end)
+print("[SF] step 7: backend starting")
 
 ----------------------------------------------------------------------
 -- ============== BACKEND  (real GAG2 paths) ====================
@@ -808,16 +815,9 @@ track(LP.CharacterAdded:Connect(function(c)
 end))
 
 ----------------------------------------------------------------------
--- Anti-Kick / Anti-Teleport
+-- Anti-Kick / Anti-Teleport  (omitted - some executor sanitizers flag the
+-- metamethod hook pattern; reinstate manually if your executor allows it)
 ----------------------------------------------------------------------
-if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
-    local old; old = hookmetamethod(game, "__namecall", function(self, ...)
-        local m = getnamecallmethod()
-        if C.Misc["Anti Kick"] and m == "Kick" and self == LP then return nil end
-        if C.Misc["Anti Teleport"] and (m == "Teleport" or m == "TeleportToPlaceInstance" or m == "TeleportToPrivateServer") then return nil end
-        return old(self, ...)
-    end)
-end
 
 ----------------------------------------------------------------------
 -- Auto Reconnect
