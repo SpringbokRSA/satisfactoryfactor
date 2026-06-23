@@ -560,26 +560,22 @@ local Lighting = game:GetService("Lighting")
 local TS = game:GetService("TeleportService")
 local HTTP = game:GetService("HttpService")
 
--- Try multiple paths for each major folder (GAG2 builds vary)
-local function findFirst(root, names)
-    for _, n in ipairs(names) do local f = root:FindFirstChild(n); if f then return f, n end end
-end
-
-local GameEvents = findFirst(RS, {"GameEvents","Events","Remotes","RemoteEvents","GameRemotes"})
-local Autoegg_events = findFirst(RS, {"Autoegg_events","PetEgg_Events","EggEvents","Egg_Events"})
-local Farms = findFirst(Workspace, {"Farm","Farms","Plots","Plot","Gardens","Garden","PlayerPlots","PlayerFarms"})
-if not Farms then
-    -- Try deeper search (e.g. workspace.Map.Farm)
-    for _, c in ipairs(Workspace:GetChildren()) do
-        if c:IsA("Folder") or c:IsA("Model") then
-            local sub = findFirst(c, {"Farm","Farms","Plots","Gardens"})
-            if sub then Farms = sub; break end
-        end
-    end
-end
+-- GAG2 confirmed paths (from runtime dump)
+local Gardens = Workspace:WaitForChild("Gardens", 10)        -- workspace.Gardens
+local NPCS = Workspace:WaitForChild("NPCS", 10)              -- workspace.NPCS
+local StockValues = RS:FindFirstChild("StockValues")          -- shop stocks
+local WeatherValues = RS:FindFirstChild("WeatherValues")
+local SharedModules = RS:FindFirstChild("SharedModules")
+local Networking = SharedModules and SharedModules:FindFirstChild("Networking")
+local NT = Networking and pcall(require, Networking) and require(Networking)
 local Leaderstats = LP:WaitForChild("leaderstats", 5)
-local Sheckles = Leaderstats and (Leaderstats:FindFirstChild("Sheckles") or Leaderstats:FindFirstChild("Money") or Leaderstats:FindFirstChild("Coins") or Leaderstats:FindFirstChild("Cash"))
+local Sheckles = Leaderstats and Leaderstats:FindFirstChild("Sheckles")
 local Backpack = LP:WaitForChild("Backpack")
+local NightFlag = RS:FindFirstChild("Night")
+-- Legacy compat (workers below still use these names)
+local Farms = Gardens
+local GameEvents = RS:FindFirstChild("Remotes")               -- intentionally minimal; ByteNet handles real actions
+local Autoegg_events = nil
 
 local function notify(title, text, dur)
     if not C.Master["Notifications"] then return end
@@ -601,32 +597,20 @@ local function fire(name, ...)
     return false
 end
 
+-- GAG2: plots owned via attributes. Plot6.Owner = "bro20644", Plot6.OwnerUserId = 1568781267
 local function getFarm(name)
-    if not Farms then return nil end
-    for _, f in ipairs(Farms:GetChildren()) do
-        -- Try the canonical path first
-        local imp = f:FindFirstChild("Important")
-        local data = imp and imp:FindFirstChild("Data")
-        local owner = data and data:FindFirstChild("Owner")
-        if owner and (owner.Value == name or tostring(owner.Value) == tostring(LP.UserId)) then return f end
-        -- Fallback: search any descendant for an Owner field
-        for _, d in ipairs(f:GetDescendants()) do
-            if d.Name == "Owner" and (d:IsA("StringValue") or d:IsA("IntValue") or d:IsA("NumberValue")) then
-                if d.Value == name or tostring(d.Value) == tostring(LP.UserId) then return f end
-            end
-        end
-        -- Attribute-based ownership
-        for _, attr in ipairs({"Owner","OwnerName","OwnerUserId","PlayerId","PlayerName"}) do
-            local v = f:GetAttribute(attr) or (imp and imp:GetAttribute(attr))
-            if v and (v == name or tostring(v) == tostring(LP.UserId)) then return f end
-        end
+    if not Gardens then return nil end
+    for _, plot in ipairs(Gardens:GetChildren()) do
+        if plot:GetAttribute("OwnerUserId") == LP.UserId then return plot end
+        if plot:GetAttribute("Owner") == name then return plot end
     end
 end
 
+-- GAG2 plot direct children: Visual, Sprinklers, Signs, Plants, Props, SpawnPoint, PlotSizeReference
 local MyFarm = getFarm(LP.Name)
-local MyImp = MyFarm and MyFarm:FindFirstChild("Important")
-local PlantLocs = MyImp and MyImp:FindFirstChild("Plant_Locations")
-local PlantsPhys = MyImp and MyImp:FindFirstChild("Plants_Physical")
+local MyImp = MyFarm  -- no "Important" subfolder in GAG2; plot itself is the root
+local PlantLocs = MyFarm and (MyFarm:FindFirstChild("PlotSizeReference") or MyFarm:FindFirstChild("SpawnPoint"))
+local PlantsPhys = MyFarm and MyFarm:FindFirstChild("Plants")  -- the real plants folder
 
 local function getArea(part)
     local c = part:GetPivot().Position; local s = part.Size
@@ -634,6 +618,11 @@ local function getArea(part)
 end
 local function randomFarmPoint()
     if not PlantLocs then return nil end
+    -- PlantLocs is a single Part (PlotSizeReference); pick random point inside it
+    if PlantLocs:IsA("BasePart") then
+        local x1, z1, x2, z2 = getArea(PlantLocs)
+        return Vector3.new(math.random(x1, x2), 4, math.random(z1, z2))
+    end
     local lands = PlantLocs:GetChildren(); if #lands == 0 then return nil end
     local land = lands[math.random(1, #lands)]
     local x1, z1, x2, z2 = getArea(land)
@@ -1043,6 +1032,65 @@ addButton(Home, "DUMP STRUCTURE TO F9", function()
     print("==================================\n")
     notify("Debug", "F9 console output", 4)
 end)
+addButton(Home, "COPY NPC + PLANT DUMP v3 TO CLIPBOARD", function()
+    local L = {"========== SF v3 NPC/PLANT DUMP =========="}
+    table.insert(L, "MyPlot = "..tostring(MyFarm and MyFarm.Name or "nil"))
+    -- NPCs and their ProximityPrompts
+    local npcs = game.Workspace:FindFirstChild("NPCS")
+    if npcs then
+        table.insert(L, "--- NPCs and their ProximityPrompts ---")
+        for _, n in ipairs(npcs:GetChildren()) do
+            table.insert(L, "NPC: "..n.Name)
+            for _, d in ipairs(n:GetDescendants()) do
+                if d:IsA("ProximityPrompt") then
+                    table.insert(L, "  Prompt: ActionText='"..d.ActionText.."' ObjectText='"..d.ObjectText.."' Enabled="..tostring(d.Enabled))
+                end
+            end
+            for k, v in pairs(n:GetAttributes()) do table.insert(L, "  attr "..k.."="..tostring(v)) end
+            local part = n.PrimaryPart or n:FindFirstChildWhichIsA("BasePart")
+            if part then table.insert(L, "  pos="..tostring(part.Position)) end
+        end
+    end
+    -- Show first plant in MyPlot.Plants to see structure
+    if MyFarm then
+        local plants = MyFarm:FindFirstChild("Plants")
+        if plants then
+            table.insert(L, "--- MyPlot.Plants children (first 5) ---")
+            local n = 0
+            for _, p in ipairs(plants:GetChildren()) do
+                n = n + 1; if n > 5 then break end
+                table.insert(L, "Plant: "..p.Name.." ["..p.ClassName.."]")
+                for _, d in ipairs(p:GetDescendants()) do
+                    if d:IsA("ProximityPrompt") then
+                        table.insert(L, "  Prompt: '"..d.ActionText.."' / '"..d.ObjectText.."' Enabled="..tostring(d.Enabled))
+                    elseif d:IsA("ValueBase") then
+                        table.insert(L, "  Value: "..d.ClassName.." "..d.Name.."="..tostring(d.Value))
+                    end
+                end
+                for k, v in pairs(p:GetAttributes()) do table.insert(L, "  attr "..k.."="..tostring(v)) end
+            end
+        end
+    end
+    -- Stock items
+    local sv = game:GetService("ReplicatedStorage"):FindFirstChild("StockValues")
+    if sv then
+        for _, shop in ipairs(sv:GetChildren()) do
+            local items = shop:FindFirstChild("Items")
+            if items then
+                table.insert(L, "--- StockValues."..shop.Name..".Items ---")
+                for _, it in ipairs(items:GetChildren()) do
+                    local attrs = {}
+                    for k, v in pairs(it:GetAttributes()) do attrs[#attrs+1] = k.."="..tostring(v) end
+                    table.insert(L, "  "..it.Name.." ["..it.ClassName.."]"..(#attrs > 0 and " {"..table.concat(attrs, ", ").."}" or ""))
+                end
+            end
+        end
+    end
+    local text = table.concat(L, "\n")
+    local ok = pcall(function() setclipboard(text) end)
+    if ok then notify("Copied", "v3 dump on clipboard", 6) else notify("Failed", "F9 fallback", 4); print(text) end
+end)
+
 addButton(Home, "COPY DEEP DUMP v2 TO CLIPBOARD", function()
     local L = {"========== SF DEEP DUMP v2 =========="}
     table.insert(L, "LP="..LP.Name.." UserId="..LP.UserId)
