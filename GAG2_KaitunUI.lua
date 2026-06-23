@@ -8,11 +8,12 @@ print("[SF] step 1: script body entered")
 ----------------------------------------------------------------------
 -- Rosters
 ----------------------------------------------------------------------
-local SEEDS = {"Bamboo","Blueberry","Apple","Tomato","Banana","Sunflower","Corn","Mushroom","Cherry","Mango","Grape","Coconut","Cactus","Baby Cactus","Pomegranate","Pineapple","Dragon Fruit","Poison Apple","Moon Bloom","Poison Ivy","Ghost Pepper","Venus Fly Trap","Dragon's Breath","Carrot","Tulip","Strawberry","Acorn","Lotus","Beanstalk","Thorn Rose","Pumpkin","Horned Melon","Glow Mushroom","Watermelon","Pepper","Durian","Lychee","Avocado","Lavender","Nightshade","Sugarcane","Eggplant","Soul Fruit","Celestial Bloom"}
-local GEAR  = {"Common Watering Can","Common Sprinkler","Uncommon Sprinkler","Rare Sprinkler","Legendary Sprinkler","Super Watering Can","Super Sprinkler","Godly Sprinkler","Master Sprinkler","Teleporter","Rainbow Carpet","Trowel","Shovel","Lightning Rod","Honey Sprinkler","Tanning Mirror","Cleansing Pet Shard","Magnifying Glass","Favorite Tool","Harvest Tool"}
-local PETS  = {"IceSerpent","Raccoon","Unicorn","GoldenDragonfly","BlackDragon","Monkey","Bee","Robin","QueenBee","HoneyBee","FireDragon","Phoenix","Griffin","Cat","Dog","Owl","Rooster","Cow","Pig","Sheep","Capybara","Bear","Panda","Snail","Butterfly","Hamster","RedFox","WhiteTiger","Lion","Elephant","Giraffe","Wolf"}
-local EGGS  = {"Common Egg","Uncommon Egg","Rare Egg","Legendary Egg","Mythic Egg","Bug Egg","Night Egg","Premium Egg","Bee Egg","Anti-Bee Egg","Paradise Egg","Oasis Egg","Exotic Egg","Dragon Egg","Celestial Egg","Honey Egg"}
-local CRATES = {"Ghost Pepper Pack","Honey Pack","Mythic Pack","Star Pack","Lunar Pack","Aurora Pack","Tropical Pack","Frost Pack"}
+-- REAL GAG2 names (from StockValues runtime dump)
+local SEEDS = {"Cactus","Carrot","Strawberry","Tomato","Apple","Bamboo","Corn","Pineapple","Hypnobloom","Rainbow","Blueberry","Tulip","Mushroom","Green Bean","Banana","Grape","Coconut","Mango","Dragon Fruit","Acorn","Cherry","Sunflower","Venus Fly Trap","Pomegranate","Poison Apple","Venom Spitter","Moon Bloom","Dragon's Breath","Ghost Pepper","Poison Ivy","Baby Cactus","Glow Mushroom","Romanesco","Horned Melon","Gold"}
+local GEAR  = {"Trowel","Common Sprinkler","Uncommon Sprinkler","Rare Sprinkler","Speed Mushroom","Gnome","Supersize Mushroom","Common Watering Can","Sign","Megaphone","Wheelbarrow","Legendary Sprinkler","Strawberry Sniper","Super Sprinkler","Jump Mushroom","Shrink Mushroom","Invisibility Mushroom","Teleporter","Legendary Pet Teleporter","Mythic Pet Teleporter","Super Pet Teleporter","Super Watering Can","Basic Pot","Flashbang","Player Magnet","Grappling Hook"}
+local PETS  = {"Unicorn","Robin","Bee","Owl","Frog","Deer","Bunny","Big Bee","Huge Bee","Big Bunny","Huge Bunny","Big Frog","Huge Frog","Big Deer","Huge Deer","Raccoon","Big Raccoon","Huge Raccoon","Big Robin","Huge Robin","Big Unicorn","Huge Unicorn","Golden Dragonfly","Big Golden Dragonfly","Huge Golden Dragonfly","Monkey","Big Monkey","Huge Monkey","Big Owl","Huge Owl","Ice Serpent","Big Ice Serpent","Huge Ice Serpent","Bear","Big Bear","Huge Bear","Black Dragon","Big Black Dragon","Huge Black Dragon","Turtle","Big Turtle","Huge Turtle"}
+local EGGS  = {"Common Egg","Uncommon Egg","Rare Egg","Legendary Egg","Mythic Egg","Bug Egg","Night Egg","Bee Egg","Anti-Bee Egg","Paradise Egg","Exotic Egg"}
+local CRATES = {"Light Crate","Arch Crate","Bench Crate","Sign Crate","Ladder Crate","Fence Crate","Conveyor Crate","Picture Frame Crate","Bridge Crate","Seesaw Crate","Teleporter Pad Crate","Owner Door Crate","Spring Crate","Bear Trap Crate","Roleplay Crate","Common Guild Crate","Uncommon Guild Crate","Rare Guild Crate","Epic Guild Crate","Legendary Guild Crate","Mythic Guild Crate","Super Guild Crate"}
 local WEATHERS = {"Sunny","Rain","Thunderstorm","SolarFlare","BloodMoon","Frost","MeteorShower","Tornado","Sandstorm","Aurora"}
 local RARITY = {"Common","Uncommon","Rare","Legendary","Mythic","Super","Divine","Prismatic"}
 local MUTATIONS = {"Starstruck","Bloodlit","Solarflare","Golden","Rainbow","Frozen","Wet","Chilled","Shocked","Chocolate","Moonlit","Burnt","Cooked","Verdant","Honey","Pollinated","Plasma","Voidtouched","Aurora","Meteoric","Disco","Celestial","Zombified"}
@@ -752,30 +753,35 @@ end)
 local harvCount, harvScanned = 0, 0
 local function refreshHarvStat() pcall(function() harvStat.Text = "Harvested: "..harvCount.."   Scanned: "..harvScanned end) end
 
-local function canHarvest(p)
-    local pp = p:FindFirstChildWhichIsA("ProximityPrompt", true)
-    return pp and pp.Enabled, pp
+-- GAG2: plant attribute PlantGrowthReady=true when ripe; ProximityPrompt ActionText="Harvest"
+local function findHarvestPrompt(p)
+    for _, d in ipairs(p:GetDescendants()) do
+        if d:IsA("ProximityPrompt") and d.Enabled and d.ActionText == "Harvest" then return d end
+    end
 end
+local function canHarvest(p) return findHarvestPrompt(p) ~= nil, findHarvestPrompt(p) end
 local function collectHarvestable(parent, out, hrp, ignoreDist)
     for _, p in ipairs(parent:GetChildren()) do
-        local fruits = p:FindFirstChild("Fruits")
-        if fruits then collectHarvestable(fruits, out, hrp, ignoreDist) end
-        local prim = p:IsA("Model") and (p.PrimaryPart or p:FindFirstChildWhichIsA("BasePart"))
+        if not p:IsA("Model") then continue end
+        -- GAG2 ripeness signal:
+        if p:GetAttribute("PlantGrowthReady") == false then continue end
+        local prim = p.PrimaryPart or p:FindFirstChildWhichIsA("BasePart")
         if not prim then continue end
         if not ignoreDist and hrp and (hrp.Position - prim.Position).Magnitude > 15 then continue end
-        local variant = p:FindFirstChild("Variant")
-        if variant then
-            local skip = C["Auto Harvest"]["Skip "..variant.Value]
-            if skip then continue end
-        end
-        if canHarvest(p) then out[#out+1] = p end
+        local prompt = findHarvestPrompt(p)
+        if prompt then out[#out+1] = p end
+        -- Recurse into Fruits subfolder if any
+        local fruits = p:FindFirstChild("Fruits")
+        if fruits then collectHarvestable(fruits, out, hrp, ignoreDist) end
     end
 end
 local function harvestOne(p)
-    local _, pp = canHarvest(p); if not pp then return false end
-    if type(fireproximityprompt) == "function" then pcall(fireproximityprompt, pp, 1)
-    else pcall(function() pp:InputHoldBegin(); task.wait((pp.HoldDuration or 0) + 0.05); pp:InputHoldEnd() end) end
-    return true
+    local prompt = findHarvestPrompt(p); if not prompt then return false end
+    if type(fireproximityprompt) == "function" then
+        local ok = pcall(fireproximityprompt, prompt, 1); return ok
+    end
+    local ok = pcall(function() prompt:InputHoldBegin(); task.wait((prompt.HoldDuration or 0) + 0.05); prompt:InputHoldEnd() end)
+    return ok
 end
 
 task.spawn(function()
@@ -1200,6 +1206,45 @@ addButton(Home, "COPY STRUCTURE DUMP TO CLIPBOARD (v1)", function()
     local ok = pcall(function() setclipboard(text) end) or pcall(function() (toclipboard or set_clipboard)(text) end)
     if ok then notify("Copied", "Dump on clipboard - paste to chat", 6)
     else notify("Clipboard unavailable", "Solara setclipboard failed - use F9 dump", 6); print(text) end
+end)
+addButton(Home, "TRY SELL VIA NPC: Sam", function()
+    local sam = game.Workspace.NPCS:FindFirstChild("Sam")
+    if not sam then notify("Sam", "NPC not found", 3); return end
+    local part = sam.PrimaryPart or sam:FindFirstChildWhichIsA("BasePart")
+    local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+    local prev = hrp and hrp.CFrame
+    if hrp and part then hrp.CFrame = part.CFrame + Vector3.new(0, 0, 4) end
+    task.wait(0.3)
+    local prevS = Sheckles and Sheckles.Value or 0
+    for _, d in ipairs(sam:GetDescendants()) do
+        if d:IsA("ProximityPrompt") and d.Enabled and type(fireproximityprompt) == "function" then
+            pcall(fireproximityprompt, d, 1)
+        end
+    end
+    task.wait(1.5)
+    local delta = (Sheckles and Sheckles.Value or 0) - prevS
+    if hrp and prev then hrp.CFrame = prev end
+    notify("Sell via Sam", "Sheckles change: +"..delta, 5)
+    print("[SF] Sell test via Sam: Sheckles delta="..delta)
+end)
+addButton(Home, "TRY SELL VIA NPC: Steven", function()
+    local n = game.Workspace.NPCS:FindFirstChild("Steven")
+    if not n then return end
+    local part = n.PrimaryPart or n:FindFirstChildWhichIsA("BasePart")
+    local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+    local prev = hrp and hrp.CFrame
+    if hrp and part then hrp.CFrame = part.CFrame + Vector3.new(0, 0, 4) end
+    task.wait(0.3)
+    local prevS = Sheckles and Sheckles.Value or 0
+    for _, d in ipairs(n:GetDescendants()) do
+        if d:IsA("ProximityPrompt") and d.Enabled and type(fireproximityprompt) == "function" then
+            pcall(fireproximityprompt, d, 1)
+        end
+    end
+    task.wait(1.5)
+    local delta = (Sheckles and Sheckles.Value or 0) - prevS
+    if hrp and prev then hrp.CFrame = prev end
+    notify("Sell via Steven", "Sheckles change: +"..delta, 5)
 end)
 addButton(Home, "RE-RESOLVE FARM", function()
     MyFarm = getFarm(LP.Name)
